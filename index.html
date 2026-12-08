@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CC video scrub</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px Courier,monospace;color:#d8c9b0}
+video{width:100%;height:100%;object-fit:contain}
+#p{position:fixed;left:0;right:0;bottom:0;background:#1a0b10e8;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+button,.f,select{font:inherit;color:inherit;background:#3a1420;border:1px solid #a4475a;padding:8px 12px;margin:0 6px 6px 0;display:inline-block}
+label.s{display:block;margin:6px 0}
+[hidden]{display:none!important}
+</style></head><body>
+<video id="v" muted playsinline loop preload="auto"></video>
+<div id="p">
+<div id="st">Load a video, then press Connect.</div>
+<div id="log">No CC received yet.</div>
+<label class="f">Load video<input id="file" type="file" accept="video/*" hidden></label>
+<button id="pp">Play / pause</button><button id="con">Connect</button><button id="test">Test jump</button><button id="hide">Hide controls</button>
+<label class="s">Control with <select id="cc"><option value="">any CC</option></select></label>
+<label class="s"><input id="auto" type="checkbox" checked> Stretch the CC's range across the whole clip</label>
+<label class="s"><input id="run" type="checkbox"> Keep playing after each jump</label>
+</div>
+<script>
+const $=id=>document.getElementById(id),v=$('v');
+const range={};let target=null;
+
+function seek(){
+  if(target===null||v.seeking||!v.duration)return;
+  const t=target*Math.max(0,v.duration-.05);target=null;v.currentTime=t;
+}
+v.onseeked=()=>{seek();if($('run').checked)v.play();};
+function go(pos){target=pos;if(!$('run').checked)v.pause();seek()}
+
+function midi(e){
+  const [s,num,val]=e.data;if((s&240)!==176)return;
+  const key=((s&15)+1)+':'+num,label=`ch ${(s&15)+1} CC ${num}`;
+  if(!range[key]){range[key]=[val,val];$('cc').add(new Option(label,key))}
+  const r=range[key];r[0]=Math.min(r[0],val);r[1]=Math.max(r[1],val);
+  $('log').textContent=`${label} value ${val}`;
+  if($('cc').value&&$('cc').value!==key)return;
+  go($('auto').checked&&r[1]>r[0]?(val-r[0])/(r[1]-r[0]):val/127);
+}
+async function connect(){
+  if(!navigator.requestMIDIAccess){$('st').textContent='No Web MIDI here. Open this page in MIDIWeb Browser.';return}
+  try{
+    const m=await navigator.requestMIDIAccess();
+    const bind=()=>{const n=[];m.inputs.forEach(i=>{i.onmidimessage=midi;n.push(i.name)});
+      $('st').textContent=n.length?'Listening to: '+n.join(', '):'No MIDI device found. Check the cable.'};
+    m.onstatechange=bind;bind();
+  }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  v.src=URL.createObjectURL(f);
+  $('st').textContent='Loading '+f.name+'…';
+  try{await v.play()}catch(err){$('st').textContent='Play blocked or failed ('+err.name+'). Tap Play / pause.'}
+};
+$('run').onchange=()=>$('run').checked?v.play():v.pause();
+$('con').onclick=connect;
+$('st').textContent='Looking for clip.mp4…';
+v.src='clip.mp4';v.play().catch(()=>{});
+$('pp').onclick=()=>v.paused?v.play():v.pause();
+v.onloadeddata=()=>$('st').textContent=`Video loaded: ${v.videoWidth}×${v.videoHeight}, ${v.duration.toFixed(1)}s`;
+v.onerror=()=>$('st').textContent='Video error '+(v.error&&v.error.code)+'. Try an H.264 MP4.';
+$('test').onclick=()=>go(Math.random());
+$('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
+v.onclick=()=>$('p').hidden=false;
+</script></body></html>
