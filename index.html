@@ -55,7 +55,7 @@ function draw(){
   x.lineCap='square';
   links.forEach(([i,j])=>{const a=nodes[i],b=nodes[j];if(!a||!b)return;
     const A=box(a),B=box(b),ax=a.x,ay=a.y+A.h/2,bx=b.x,by=b.y-B.h/2;
-    [['#000',9],['#fff',4]].forEach(([col,w])=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke()})});
+    [['#fff',4]].forEach(([col,w])=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke()})});
   nodes.forEach(n=>{
     const bz=box(n),px=n.px,x0=n.x-bz.w/2,y0=n.y-bz.h/2;
     x.fillStyle='#fff';
