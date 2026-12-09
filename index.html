@@ -58,8 +58,10 @@ function draw(){
     [['#000',9],['#fff',4]].forEach(([col,w])=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.stroke()})});
   nodes.forEach(n=>{
     const bz=box(n),px=n.px,x0=n.x-bz.w/2,y0=n.y-bz.h/2;
-    x.fillStyle='#fff';x.fillRect(x0,y0,bz.w,bz.h);x.strokeStyle='#000';x.lineWidth=4;x.strokeRect(x0,y0,bz.w,bz.h);
-    x.fillStyle='#000';x.fillRect(x0+6,y0-4,18,8);x.fillRect(x0+bz.w-24,y0+bz.h-4,18,8);
+    x.fillStyle='#fff';
+    const bw=Math.max(3,px*.45),sf=px*1.1;
+    x.fillRect(x0,y0,bw,bz.h);x.fillRect(x0,y0,sf,bw);x.fillRect(x0,y0+bz.h-bw,sf,bw);
+    x.fillRect(x0+bz.w-bw,y0,bw,bz.h);x.fillRect(x0+bz.w-sf,y0,sf,bw);x.fillRect(x0+bz.w-sf,y0+bz.h-bw,sf,bw);
     if(now>n.next){n.end=now+80+Math.random()*350;n.next=now+600+Math.random()*3500}
     const bad=now<n.end;let t=String(n.v).padStart(3,'0');
     if(bad)t=[...t].map(d=>Math.random()<.6?Math.random()*10|0:d).join('');
