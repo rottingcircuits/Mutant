@@ -26,7 +26,7 @@ const $=id=>document.getElementById(id),v=$('v');
 const range={},vals={};let target=null,lastVal={},lastJump=0;
 const font='111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111'.split(' ');
 const N=42,nodes=[],links=[],bl=[];let lastShuffle=0,angle=0,pulse=0;
-function geo(){const W=innerWidth,H=innerHeight,m=16,gap=10,leadW=W*.14,nodesW=W*.34,sepW=Math.max(40,Math.min(H*.18,W*.07)),vs=Math.min(H*.6,W*.26);
+function geo(){const W=innerWidth,H=innerHeight,m=16,gap=10,leadW=W*.14,nodesW=W*.31,sepW=Math.max(40,Math.min(H*.18,W*.07)),vs=Math.min(H*.7,W*.31);
   const x0=m+leadW,x1=x0+nodesW,sx=x1+gap,vx=sx+sepW+gap,trailX=vx+vs+gap;
   return{W,H,m,leadW,x0,x1,sx,sepW,vx,vy:(H-vs)/2,vs,trailX,trailW:Math.max(40,W-m-trailX)}}
 function layout(){const G=geo();Object.assign(v.style,{left:G.vx+'px',top:G.vy+'px',width:G.vs+'px',height:G.vs+'px'})}
@@ -68,7 +68,7 @@ function draw(){
   x.fillStyle='#fff';x.strokeStyle='#fff';x.lineCap='square';x.lineWidth=2;
   x.textBaseline='middle';x.textAlign='left';
   x.font='italic '+H*.1+'px '+SERIF;x.fillText(sym.lead,G.m,mid,G.leadW);
-  x.font=H*.055+'px '+SERIF;
+  x.font=H*.04+'px '+SERIF;
   x.fillText(sym.trail[0],G.trailX,G.vy+G.vs*.2,G.trailW);x.fillText(sym.trail[1],G.trailX,G.vy+G.vs*.8,G.trailW);
   links.forEach(([i,j])=>{const a=nodes[i],b=nodes[j];if(!a||!b)return;
     const A=box(a),B=box(b);x.beginPath();x.moveTo(a.x,a.y+A.h/2);x.lineTo(b.x,b.y-B.h/2);x.stroke()});
@@ -138,6 +138,8 @@ v.onerror=()=>$('st').textContent='Video error '+(v.error&&v.error.code)+'. Try 
 $('test').onclick=()=>go(Math.random());
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
 document.addEventListener('click',()=>{$('p').hidden=false});
-$('rnd').onclick=e=>{e.stopPropagation();sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
+const rnd=()=>{sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
+let rt=setInterval(rnd,600000);
+$('rnd').onclick=e=>{e.stopPropagation();rnd();clearInterval(rt);rt=setInterval(rnd,600000)};
 addEventListener('resize',layout);layout();
 </script></body></html>
