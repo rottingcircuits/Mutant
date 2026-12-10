@@ -145,16 +145,23 @@ async function connect(){
   }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
 }
 $('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
+  const f=e.target.files[0];if(!f)return;manual=true;
   v.src=URL.createObjectURL(f);
   $('st').textContent='Loading '+f.name+'…';
   try{await v.play()}catch(err){$('st').textContent='Play blocked or failed ('+err.name+'). Tap Play / pause.'}
 };
 $('con').onclick=connect;
-$('st').textContent='Looking for clip.mp4…';
-v.src='clip.mp4';v.play().catch(()=>{});
+const CLIPS=['clip1.mp4','clip2.mp4','clip3.mp4','clip4.mp4'];let curClip=-1,manual=false;
+function playlist(){
+  if(manual)return;
+  const i=Math.floor((performance.now()-T0)/CYCLE)%CLIPS.length;
+  if(i===curClip)return;
+  curClip=i;target=null;v.src=CLIPS[i];$('st').textContent='Loading '+CLIPS[i]+'…';
+  if(!held)v.play().catch(()=>{});
+}
+playlist();setInterval(playlist,1000);
 $('pp').onclick=()=>{held=!v.paused;if(held)v.pause();else v.play()};
-v.onloadeddata=()=>$('st').textContent=`Video loaded: ${v.videoWidth}×${v.videoHeight}, ${v.duration.toFixed(1)}s`;
+v.onloadeddata=()=>$('st').textContent=`${manual?'File':CLIPS[curClip]} loaded: ${v.videoWidth}×${v.videoHeight}, ${v.duration.toFixed(1)}s`;
 v.onerror=()=>$('st').textContent='Video error '+(v.error&&v.error.code)+'. Try an H.264 MP4.';
 $('test').onclick=()=>go(Math.random());
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
