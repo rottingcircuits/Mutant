@@ -25,6 +25,8 @@ label.s{display:block;margin:6px 0}
 const $=id=>document.getElementById(id),v=$('v');
 const range={},vals={};let target=null,lastVal={},lastJump=0;
 const font='111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111'.split(' ');
+const T0=performance.now(),CYCLE=900000,STILL_FROM=750000,STILL_TO=870000;
+function still(){const t=(performance.now()-T0)%CYCLE;return t>=STILL_FROM&&t<STILL_TO}
 const N=42,nodes=[],links=[],bl=[];let lastShuffle=0,angle=0,pulse=0;
 function geo(){const W=innerWidth,H=innerHeight,m=16,gap=10,leadW=W*.14,nodesW=W*.31,sepW=Math.max(40,Math.min(H*.18,W*.07)),vs=Math.min(H*.7,W*.31);
   const x0=m+leadW,x1=x0+nodesW,sx=x1+gap,vx=sx+sepW+gap,trailX=vx+vs+gap;
@@ -53,18 +55,41 @@ function shuffle(val){
   links.length=0;bl.length=0;
   nodes.forEach((n,i)=>{const k=1+(Math.random()<.7);
     for(let j=0;j<k;j++){let t=Math.random()*nodes.length|0;if(t!==i)links.push([i,t])}});
-  for(let j=0;j<4+(Math.random()*3|0);j++)bl.push(Math.random()*nodes.length|0);
+  for(let j=0;j<4+(Math.random()*3|0);j++)bl.push({i:Math.random()*nodes.length|0,f:(Math.random()-.5)*.6});
 }
 shuffle(0);
 const mctx=document.createElement('canvas').getContext('2d'),SERIF='"Times New Roman",Times,Georgia,serif';
 function fsz(n){return Math.round(n.px*3.2)}
 function box(n){mctx.font=fsz(n)+'px '+SERIF;return{w:mctx.measureText('[000]').width+8,h:fsz(n)*1.25}}
+function drawGlyph(x,G,ox,bold){
+  x.save();x.font='200px '+SERIF;x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle='#fff';x.strokeStyle='#fff';
+  const mt=x.measureText(sym.sep),gh=(mt.actualBoundingBoxAscent+mt.actualBoundingBoxDescent)||1,gw=(mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight)||1;
+  const hh=G.H*.86,ys=hh/gh,xs=Math.min(G.sepW/gw,ys*.5);
+  x.translate(ox+(G.sepW-gw*xs)/2,(G.H-hh)/2);x.scale(xs,ys);x.translate(mt.actualBoundingBoxLeft,mt.actualBoundingBoxAscent);
+  x.fillText(sym.sep,0,0);if(bold){x.lineWidth=5;x.strokeText(sym.sep,0,0)}
+  x.restore();
+}
+const sc={key:'',d:null,w:0};
+function contact(G,y){
+  const key=sym.sep+'|'+G.W+'|'+G.H+'|'+G.sx+'|'+G.sepW;
+  if(sc.key!==key){
+    const oc=document.createElement('canvas');oc.width=Math.ceil(G.sepW)+6;oc.height=Math.ceil(G.H);
+    const o=oc.getContext('2d');drawGlyph(o,G,3,false);
+    sc.d=o.getImageData(0,0,oc.width,oc.height).data;sc.w=oc.width;sc.h=oc.height;sc.key=key;
+  }
+  const r0=Math.round(y);
+  for(let d=0;d<80;d++)for(const r of d?[r0-d,r0+d]:[r0]){
+    if(r<0||r>=sc.h)continue;
+    for(let px=0;px<sc.w;px++)if(sc.d[(r*sc.w+px)*4+3]>110)return G.sx-3+px;
+  }
+  return G.sx+G.sepW/2;
+}
 function draw(){
   const c=$('o'),G=geo(),W=G.W,H=G.H;if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
-  const x=c.getContext('2d'),now=performance.now();x.clearRect(0,0,W,H);
-  nodes.forEach(n=>{n.x+=(n.tx-n.x)*.4;n.y+=(n.ty-n.y)*.4;
+  const x=c.getContext('2d'),now=performance.now(),st=still();x.clearRect(0,0,W,H);
+  nodes.forEach(n=>{if(!st){n.x+=(n.tx-n.x)*.4;n.y+=(n.ty-n.y)*.4}
     const hb=box(n);n.x=Math.max(G.x0+hb.w/2,Math.min(Math.max(G.x0+hb.w/2,G.x1-hb.w/2),n.x));n.y=Math.max(hb.h/2+4,Math.min(H-hb.h/2-4,n.y))});
-  const mid=H/2,tp=pulse&&now-pulse<150;
+  const mid=H/2,tp=!st&&pulse&&now-pulse<150;
   x.fillStyle='#fff';x.strokeStyle='#fff';x.lineCap='square';x.lineWidth=2;
   x.textBaseline='middle';x.textAlign='left';
   x.font='italic '+H*.1+'px '+SERIF;x.fillText(sym.lead,G.m,mid,G.leadW);
@@ -72,20 +97,15 @@ function draw(){
   x.fillText(sym.trail[0],G.trailX,G.vy+G.vs*.2,G.trailW);x.fillText(sym.trail[1],G.trailX,G.vy+G.vs*.8,G.trailW);
   links.forEach(([i,j])=>{const a=nodes[i],b=nodes[j];if(!a||!b)return;
     const A=box(a),B=box(b);x.beginPath();x.moveTo(a.x,a.y+A.h/2);x.lineTo(b.x,b.y-B.h/2);x.stroke()});
-  const sxm=G.sx+G.sepW/2;
-  bl.forEach(i=>{const a=nodes[i];if(!a)return;x.beginPath();x.moveTo(a.x+box(a).w/2,a.y);x.lineTo(sxm,mid);x.stroke()});
-  x.save();x.font='200px '+SERIF;x.textBaseline='alphabetic';
-  const mt=x.measureText(sym.sep),gh=(mt.actualBoundingBoxAscent+mt.actualBoundingBoxDescent)||1,gw=(mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight)||1;
-  const hh=H*.86,ys=hh/gh,xs=Math.min(G.sepW/gw,ys*.5);
-  x.translate(G.sx+(G.sepW-gw*xs)/2,(H-hh)/2);x.scale(xs,ys);x.translate(mt.actualBoundingBoxLeft,mt.actualBoundingBoxAscent);
-  x.fillText(sym.sep,0,0);if(tp){x.lineWidth=5;x.strokeText(sym.sep,0,0)}
-  x.restore();
+  bl.forEach(({i,f})=>{const a=nodes[i];if(!a)return;const ty=mid+f*H;
+    x.beginPath();x.moveTo(a.x+box(a).w/2,a.y);x.lineTo(contact(G,ty),ty);x.stroke()});
+  drawGlyph(x,G,G.sx,tp);
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
   nodes.forEach(n=>{
     const bz=box(n);
     x.fillStyle='#000';x.fillRect(n.x-bz.w/2-1,n.y-bz.h/2-1,bz.w+2,bz.h+2);x.fillStyle='#fff';
-    if(now>n.next){n.end=now+80+Math.random()*350;n.next=now+600+Math.random()*3500}
-    const bad=now<n.end;let t=String(n.v).padStart(3,'0');
+    if(!st&&now>n.next){n.end=now+80+Math.random()*350;n.next=now+600+Math.random()*3500}
+    const bad=!st&&now<n.end;let t=String(n.v).padStart(3,'0');
     if(bad)t=[...t].map(d=>Math.random()<.6?Math.random()*10|0:d).join('');
     x.font=fsz(n)+'px '+SERIF;
     x.fillText('['+t+']',n.x+(bad?(Math.random()-.5)*fsz(n)*.6:0),n.y);
@@ -102,6 +122,7 @@ v.onseeked=()=>{seek();if(!held)v.play().catch(()=>{})};
 function go(pos){target=pos;seek()}
 
 function midi(e){
+  if(still())return;
   const [s,num,val]=e.data;if((s&240)!==176)return;
   const key=((s&15)+1)+':'+num,label=`ch ${(s&15)+1} CC ${num}`;
   if(!range[key]){range[key]=[val,val];$('cc').add(new Option(label,key))}
@@ -138,7 +159,7 @@ v.onerror=()=>$('st').textContent='Video error '+(v.error&&v.error.code)+'. Try 
 $('test').onclick=()=>go(Math.random());
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
 document.addEventListener('click',()=>{$('p').hidden=false});
-const rnd=()=>{sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
+const rnd=()=>{if(still())return;sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
 let rt=setInterval(rnd,600000);
 $('rnd').onclick=e=>{e.stopPropagation();rnd();clearInterval(rt);rt=setInterval(rnd,600000)};
 addEventListener('resize',layout);layout();
