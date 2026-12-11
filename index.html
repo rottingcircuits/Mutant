@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CC formula object</title>
+<title>CC formula sculpture</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px Courier,monospace;color:#d8c9b0}
 #gl{position:fixed;background:#000}
@@ -25,7 +25,8 @@ const range={},vals={};let target=null,lastVal={},lastJump=0;
 const R=new THREE.WebGLRenderer({canvas:gl,antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,50);cam.position.set(0,0,6);
-scene.add(new THREE.AmbientLight(0x707070));
+scene.add(new THREE.AmbientLight(0x808080));
+const dl2=new THREE.DirectionalLight(0xa4475a,.8);dl2.position.set(-4,-1,3);scene.add(dl2);
 const dl=new THREE.DirectionalLight(0xffffff,1.3);dl.position.set(3,4,5);scene.add(dl);
 const font='111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111'.split(' ');
 const T0=performance.now(),CYCLE=900000,STILL_FROM=750000,STILL_TO=870000;
@@ -115,18 +116,58 @@ function draw(){
   });
 }
 setInterval(draw,40);
-const ogeo=new THREE.IcosahedronGeometry(1.5,1),pos=ogeo.attributes.position,vc=pos.count,base=Float32Array.from(pos.array);
+const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0}};
+const grp=new THREE.Group();scene.add(grp);
 const hs=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};
-const rad=[],fo=[];
-for(let i=0;i<vc;i++)rad.push(hs(Math.round(base[i*3]*50),Math.round(base[i*3+1]*50),Math.round(base[i*3+2]*50)));
-for(let f=0;f<vc/3;f++)fo.push(hs(f,1.3,7.7));
-const solid=new THREE.Mesh(ogeo,new THREE.MeshStandardMaterial({color:0x3a3a40,flatShading:true,roughness:.55,metalness:.3,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
-const wire=new THREE.Mesh(ogeo,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
-solid.frustumCulled=wire.frustumCulled=false;
-const grp=new THREE.Group();grp.add(solid,wire);scene.add(grp);
-const P={spike:.5,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
-const slots=['spike','sy','tw','rot','ex','sh'],names={spike:'spikes',sy:'stretch',tw:'twist',rot:'rotation',ex:'shatter',sh:'shear'};
-const mapTo={spike:v=>v*1.6,sy:v=>.3+v*2.2,tw:v=>(v-.5)*3,rot:v=>v,ex:v=>v*1.2,sh:v=>(v-.5)*2.4};
+const MC={shell:[.1882,.1373,.2824],shell_hi:[.298,.2196,.3765],side:[.3569,.1647,.2392],rim:[.4275,.2392,.2863],inner:[.6471,.2667,.149],glow:[1,.5451,.1373],gold:[1,.7451,.2941],underside:[.1647,.1216,.2235],smoke:[.7216,.5686,.5294]};
+async function loadModel(){
+  try{
+    $('st').textContent='Loading model…';
+    const txt=await(await fetch('organic_sculpture.obj')).text();
+    const V=[],NN=[],tri=[];let cur=MC.shell;
+    for(const line of txt.split('\n')){
+      if(line.startsWith('v ')){const p=line.trim().split(/\s+/);V.push(+p[1],+p[2],+p[3])}
+      else if(line.startsWith('vn ')){const p=line.trim().split(/\s+/);NN.push(+p[1],+p[2],+p[3])}
+      else if(line.startsWith('usemtl ')){cur=MC[line.slice(7).trim()]||MC.shell}
+      else if(line.startsWith('f ')){const t=line.trim().split(/\s+/).slice(1).map(q=>q.split('/'));
+        for(let k=1;k<t.length-1;k++)tri.push([t[0],t[k],t[k+1],cur])}
+    }
+    const nv=V.length/3,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],V[i+k]);mx[k]=Math.max(mx[k],V[i+k])}
+    const ctr=mn.map((m,k)=>(m+mx[k])/2),sc=3/Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]);
+    const F=tri.length,P3=new Float32Array(F*9),N3=new Float32Array(F*9),C3=new Float32Array(F*9),RN=new Float32Array(F*3),FR=new Float32Array(F*3),FN=new Float32Array(F*9);
+    const ix=s=>{let i=parseInt(s);return i<0?nv+i:i-1};
+    tri.forEach(([a,b,c,col],f)=>{
+      const vs=[a,b,c].map(q=>ix(q[0])),pp=vs.map(i=>[0,1,2].map(k=>(V[i*3+k]-ctr[k])*sc));
+      const ux=pp[1][0]-pp[0][0],uy=pp[1][1]-pp[0][1],uz=pp[1][2]-pp[0][2],wx=pp[2][0]-pp[0][0],wy=pp[2][1]-pp[0][1],wz=pp[2][2]-pp[0][2];
+      let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+      const fr=hs(f,1.3,7.7);
+      [a,b,c].forEach((q,k)=>{const o=(f*3+k)*3,p=pp[k];
+        P3.set(p,o);C3.set(col,o);FN.set([nx,ny,nz],o);
+        if(q[2]){const ni=ix(q[2]);N3.set([NN[ni*3],NN[ni*3+1],NN[ni*3+2]],o)}else N3.set([nx,ny,nz],o);
+        RN[f*3+k]=hs(Math.floor(p[0]*4),Math.floor(p[1]*4),Math.floor(p[2]*4));FR[f*3+k]=fr});
+    });
+    const G=new THREE.BufferGeometry();
+    G.setAttribute('position',new THREE.BufferAttribute(P3,3));G.setAttribute('normal',new THREE.BufferAttribute(N3,3));
+    G.setAttribute('color',new THREE.BufferAttribute(C3,3));G.setAttribute('rnd',new THREE.BufferAttribute(RN,1));
+    G.setAttribute('frnd',new THREE.BufferAttribute(FR,1));G.setAttribute('fnrm',new THREE.BufferAttribute(FN,3));
+    const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.2});
+    mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+      sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
+ transformed*=max(.15,1.+(rnd-.5)*2.*uSp);transformed.y*=uSy;
+ float an=uTw*transformed.y;float cs=cos(an),sn=sin(an);
+ transformed.xz=vec2(transformed.x*cs-transformed.z*sn,transformed.x*sn+transformed.z*cs);
+ transformed.x+=uSh*transformed.y;
+ transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9);`);
+      sh.fragmentShader='uniform float uInv;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);')};
+    const mesh=new THREE.Mesh(G,mat);mesh.frustumCulled=false;grp.add(mesh);
+    $('st').textContent='Model loaded. Press Connect.';
+  }catch(e){$('st').textContent='Could not load organic_sculpture.obj. Upload it next to this page.'}
+}
+loadModel();
+const P={spike:0,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
+const slots=['spike','sy','tw','rot','ex','sh'],names={spike:'fracture',sy:'stretch',tw:'twist',rot:'rotation',ex:'shatter',sh:'shear'};
+const mapTo={spike:v=>v*1.2,sy:v=>.3+v*2.2,tw:v=>(v-.5)*3,rot:v=>v,ex:v=>v*1.2,sh:v=>(v-.5)*2.4};
 const assign={},lastv={};
 function cc(key,val){
   if(!(key in assign)&&Object.keys(assign).length<slots.length){assign[key]=slots[Object.keys(assign).length];
@@ -134,29 +175,14 @@ function cc(key,val){
   const s=assign[key];if(s)T[s]=mapTo[s](val/127);
   g=Math.min(1.5,g+Math.abs(val-(lastv[key]??val))/127*2+.15);lastv[key]=val;
 }
-const pa=pos.array,v3=[[0,0,0],[0,0,0],[0,0,0]];
 function frame(t){
   requestAnimationFrame(frame);
   for(const k in P)P[k]+=(T[k]-P[k])*.25;
   g*=.92;
-  const sp=P.spike*(1+g*.8),cs=Math.cos,sn=Math.sin;
-  for(let f=0;f<vc/3;f++){
-    for(let k=0;k<3;k++){
-      const i=f*3+k;let x=base[i*3],y=base[i*3+1],z=base[i*3+2];
-      const r=Math.max(.15,1+(rad[i]-.5)*2*sp);x*=r;y*=r*P.sy;z*=r;
-      const an=P.tw*y,c=cs(an),s=sn(an),xn=x*c-z*s;z=x*s+z*c;x=xn+P.sh*y;
-      v3[k][0]=x;v3[k][1]=y;v3[k][2]=z;
-    }
-    const ux=v3[1][0]-v3[0][0],uy=v3[1][1]-v3[0][1],uz=v3[1][2]-v3[0][2],wx=v3[2][0]-v3[0][0],wy=v3[2][1]-v3[0][1],wz=v3[2][2]-v3[0][2];
-    let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
-    const o=P.ex*fo[f]+g*(fo[f]-.5)*.9;
-    for(let k=0;k<3;k++){const i=(f*3+k)*3;pa[i]=v3[k][0]+nx*o;pa[i+1]=v3[k][1]+ny*o;pa[i+2]=v3[k][2]+nz*o}
-  }
-  pos.needsUpdate=true;ogeo.computeVertexNormals();
+  U.uSp.value=P.spike*(1+g*.8);U.uSy.value=P.sy;U.uTw.value=P.tw;U.uSh.value=P.sh;U.uEx.value=P.ex;U.uG.value=g;
+  U.uInv.value=g>.4&&Math.random()<.25?1:0;
   grp.rotation.y=t*.0002+P.rot*6.283;
-  grp.rotation.x=sn(t*.00017)*.4+(g>.2?(Math.random()-.5)*g*.4:0);
-  wire.visible=g>.25?Math.random()<.5:true;
-  solid.material.color.setHex(g>.4&&Math.random()<.3?0x7a1f2a:0x3a3a40);
+  grp.rotation.x=Math.sin(t*.00017)*.3+(g>.2?(Math.random()-.5)*g*.4:0);
   cam.position.x=(Math.random()-.5)*g*.3;
   R.render(scene,cam);
 }
