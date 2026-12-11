@@ -1,74 +1,146 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Angular object</title>
+<title>CC formula object</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px Courier,monospace;color:#d8c9b0}
-canvas{width:100%;height:100%;display:block}
+#gl{position:fixed;background:#000}
+#o{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #p{position:fixed;left:0;right:0;bottom:0;background:#1a0b10e8;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;background:#3a1420;border:1px solid #a4475a;padding:8px 12px;margin:0 6px 6px 0}
 #map{white-space:pre;color:#9fbf8f;min-height:4.5em}
 [hidden]{display:none!important}
 </style></head><body>
-<canvas id="gl"></canvas>
+<canvas id="gl"></canvas><canvas id="o"></canvas>
 <div id="p">
 <div id="st">Press Connect, then move the Wave Bard.</div>
-<div id="map">CCs get assigned in the order they first arrive.</div>
-<button id="con">Connect</button><button id="test">Test hit</button><button id="hide">Hide controls</button>
+<div id="log">No CC received yet.</div>
+<div id="map">CCs get assigned to the object in the order they first arrive.</div>
+<button id="con">Connect</button><button id="test">Test hit</button><button id="rnd">Randomise symbols</button><button id="hide">Hide controls</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true});
+const $=id=>document.getElementById(id),gl=$('gl');
+const range={},vals={};let target=null,lastVal={},lastJump=0;
+const R=new THREE.WebGLRenderer({canvas:gl,antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,50);cam.position.set(0,0,6);
-function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
-addEventListener('resize',size);size();
 scene.add(new THREE.AmbientLight(0x707070));
 const dl=new THREE.DirectionalLight(0xffffff,1.3);dl.position.set(3,4,5);scene.add(dl);
-
-const geo=new THREE.IcosahedronGeometry(1.5,1),pos=geo.attributes.position,n=pos.count,base=Float32Array.from(pos.array);
+const font='111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111'.split(' ');
+const T0=performance.now(),CYCLE=900000,STILL_FROM=750000,STILL_TO=870000;
+function still(){const t=(performance.now()-T0)%CYCLE;return t>=STILL_FROM&&t<STILL_TO}
+const N=42,nodes=[],links=[],bl=[];let lastShuffle=0,angle=0,pulse=0;
+function geo(){const W=innerWidth,H=innerHeight,m=16,gap=10,leadW=W*.14,nodesW=W*.31,sepW=Math.max(40,Math.min(H*.18,W*.07)),vs=Math.min(H*.7,W*.31);
+  const x0=m+leadW,x1=x0+nodesW,sx=x1+gap,vx=sx+sepW+gap,trailX=vx+vs+gap;
+  return{W,H,m,leadW,x0,x1,sx,sepW,vx,vy:(H-vs)/2,vs,trailX,trailW:Math.max(40,W-m-trailX)}}
+function layout(){const G=geo();Object.assign(gl.style,{left:G.vx+'px',top:G.vy+'px',width:G.vs+'px',height:G.vs+'px'});R.setSize(G.vs,G.vs,false);cam.aspect=1;cam.updateProjectionMatrix()}
+const LEADS=['f(x) =','y =','∇·F =','ψ(t) =','λ =','lim x→∞','P(A|B) =','Σ =','det A =','∮ E·dl ='],
+SEPS=['}','{',']','[',')','(','|','‖','∫','∮','⟩','⟨','∑'],
+TRAILS=[['if x ≥ 0','if x < 0'],['for n ∈ ℕ','otherwise'],['x ∈ ℝ','x ∉ ℝ'],['dt','dx'],['∀ x','∃ y'],['mod 2','mod 3']];
+const pick=a=>a[Math.random()*a.length|0];
+let sym={lead:'f(x) =',sep:'}',trail:TRAILS[0]};
+for(let i=0;i<24;i++)nodes.push({v:0,cc:0,x:innerWidth/4,y:innerHeight/2,tx:0,ty:0,px:5,next:0,end:0});
+let held=false;
+function pushNode(cc,val){
+  if(nodes.length>=N)nodes.shift();
+  nodes.push({v:val,cc,x:innerWidth/2,y:innerHeight/2,tx:0,ty:0,px:4+Math.random()*3.5,next:0,end:0});
+  pulse=performance.now();const now=performance.now();if(now-lastShuffle>120){lastShuffle=now;shuffle(val)}
+}
+function shuffle(val){
+  const G=geo(),H=G.H,a=Math.PI/2*Math.round(val/127*4)+(Math.random()-.5)*.5,cx=(G.x0+G.x1)/2,cy=H/2;
+  angle=a;
+  nodes.forEach(n=>{
+    const u=Math.random()-.5,w=Math.random()-.5,ru=u*Math.cos(a)-w*Math.sin(a),rv=u*Math.sin(a)+w*Math.cos(a);
+    n.tx=cx+ru*(G.x1-G.x0)*.95;n.ty=cy+rv*H*.9;
+    n.px=4+Math.random()*3.5;
+  });
+  links.length=0;bl.length=0;
+  nodes.forEach((n,i)=>{const k=1+(Math.random()<.7);
+    for(let j=0;j<k;j++){let t=Math.random()*nodes.length|0;if(t!==i)links.push([i,t])}});
+  for(let j=0;j<4+(Math.random()*3|0);j++)bl.push({i:Math.random()*nodes.length|0,f:(Math.random()-.5)*.6});
+}
+shuffle(0);
+const mctx=document.createElement('canvas').getContext('2d'),SERIF='"Times New Roman",Times,Georgia,serif';
+function fsz(n){return Math.round(n.px*3.2)}
+function box(n){mctx.font=fsz(n)+'px '+SERIF;return{w:mctx.measureText('[000]').width+8,h:fsz(n)*1.25}}
+function drawGlyph(x,G,ox,bold){
+  x.save();x.font='200px '+SERIF;x.textBaseline='alphabetic';x.textAlign='left';x.fillStyle='#fff';x.strokeStyle='#fff';
+  const mt=x.measureText(sym.sep),gh=(mt.actualBoundingBoxAscent+mt.actualBoundingBoxDescent)||1,gw=(mt.actualBoundingBoxLeft+mt.actualBoundingBoxRight)||1;
+  const hh=G.H*.86,ys=hh/gh,xs=Math.min(G.sepW/gw,ys*.5);
+  x.translate(ox+(G.sepW-gw*xs)/2,(G.H-hh)/2);x.scale(xs,ys);x.translate(mt.actualBoundingBoxLeft,mt.actualBoundingBoxAscent);
+  x.fillText(sym.sep,0,0);if(bold){x.lineWidth=5;x.strokeText(sym.sep,0,0)}
+  x.restore();
+}
+const sc={key:'',d:null,w:0};
+function contact(G,y){
+  const key=sym.sep+'|'+G.W+'|'+G.H+'|'+G.sx+'|'+G.sepW;
+  if(sc.key!==key){
+    const oc=document.createElement('canvas');oc.width=Math.ceil(G.sepW)+6;oc.height=Math.ceil(G.H);
+    const o=oc.getContext('2d');drawGlyph(o,G,3,false);
+    sc.d=o.getImageData(0,0,oc.width,oc.height).data;sc.w=oc.width;sc.h=oc.height;sc.key=key;
+  }
+  const r0=Math.round(y);
+  for(let d=0;d<80;d++)for(const r of d?[r0-d,r0+d]:[r0]){
+    if(r<0||r>=sc.h)continue;
+    for(let px=0;px<sc.w;px++)if(sc.d[(r*sc.w+px)*4+3]>110)return G.sx-3+px;
+  }
+  return G.sx+G.sepW/2;
+}
+function draw(){
+  const c=$('o'),G=geo(),W=G.W,H=G.H;if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
+  const x=c.getContext('2d'),now=performance.now(),st=still();x.clearRect(0,0,W,H);
+  nodes.forEach(n=>{if(!st){n.x+=(n.tx-n.x)*.4;n.y+=(n.ty-n.y)*.4}
+    const hb=box(n);n.x=Math.max(G.x0+hb.w/2,Math.min(Math.max(G.x0+hb.w/2,G.x1-hb.w/2),n.x));n.y=Math.max(hb.h/2+4,Math.min(H-hb.h/2-4,n.y))});
+  const mid=H/2,tp=!st&&pulse&&now-pulse<150;
+  x.fillStyle='#fff';x.strokeStyle='#fff';x.lineCap='square';x.lineWidth=2;
+  x.textBaseline='middle';x.textAlign='left';
+  x.font='italic '+H*.1+'px '+SERIF;x.fillText(sym.lead,G.m,mid,G.leadW);
+  x.font=H*.04+'px '+SERIF;
+  x.fillText(sym.trail[0],G.trailX,G.vy+G.vs*.2,G.trailW);x.fillText(sym.trail[1],G.trailX,G.vy+G.vs*.8,G.trailW);
+  links.forEach(([i,j])=>{const a=nodes[i],b=nodes[j];if(!a||!b)return;
+    const A=box(a),B=box(b);x.beginPath();x.moveTo(a.x,a.y+A.h/2);x.lineTo(b.x,b.y-B.h/2);x.stroke()});
+  bl.forEach(({i,f})=>{const a=nodes[i];if(!a)return;const ty=mid;
+    x.beginPath();x.moveTo(a.x+box(a).w/2,a.y);x.lineTo(contact(G,ty),ty);x.stroke()});
+  drawGlyph(x,G,G.sx,tp);
+  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+  nodes.forEach(n=>{
+    const bz=box(n);
+    x.fillStyle='#000';x.fillRect(n.x-bz.w/2-1,n.y-bz.h/2-1,bz.w+2,bz.h+2);x.fillStyle='#fff';
+    if(!st&&now>n.next){n.end=now+80+Math.random()*350;n.next=now+600+Math.random()*3500}
+    const bad=!st&&now<n.end;let t=String(n.v).padStart(3,'0');
+    if(bad)t=[...t].map(d=>Math.random()<.6?Math.random()*10|0:d).join('');
+    x.font=fsz(n)+'px '+SERIF;
+    x.fillText('['+t+']',n.x+(bad?(Math.random()-.5)*fsz(n)*.6:0),n.y);
+  });
+}
+setInterval(draw,40);
+const ogeo=new THREE.IcosahedronGeometry(1.5,1),pos=ogeo.attributes.position,vc=pos.count,base=Float32Array.from(pos.array);
 const hs=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};
 const rad=[],fo=[];
-for(let i=0;i<n;i++)rad.push(hs(Math.round(base[i*3]*50),Math.round(base[i*3+1]*50),Math.round(base[i*3+2]*50)));
-for(let f=0;f<n/3;f++)fo.push(hs(f,1.3,7.7));
-const solid=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x3a3a40,flatShading:true,roughness:.55,metalness:.3,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
-const wire=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
+for(let i=0;i<vc;i++)rad.push(hs(Math.round(base[i*3]*50),Math.round(base[i*3+1]*50),Math.round(base[i*3+2]*50)));
+for(let f=0;f<vc/3;f++)fo.push(hs(f,1.3,7.7));
+const solid=new THREE.Mesh(ogeo,new THREE.MeshStandardMaterial({color:0x3a3a40,flatShading:true,roughness:.55,metalness:.3,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
+const wire=new THREE.Mesh(ogeo,new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true}));
 solid.frustumCulled=wire.frustumCulled=false;
 const grp=new THREE.Group();grp.add(solid,wire);scene.add(grp);
-
 const P={spike:.5,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
 const slots=['spike','sy','tw','rot','ex','sh'],names={spike:'spikes',sy:'stretch',tw:'twist',rot:'rotation',ex:'shatter',sh:'shear'};
 const mapTo={spike:v=>v*1.6,sy:v=>.3+v*2.2,tw:v=>(v-.5)*3,rot:v=>v,ex:v=>v*1.2,sh:v=>(v-.5)*2.4};
-const assign={},lastv={};let lines=[];
-
-function cc(key,label,val){
+const assign={},lastv={};
+function cc(key,val){
   if(!(key in assign)&&Object.keys(assign).length<slots.length){assign[key]=slots[Object.keys(assign).length];
     $('map').textContent=Object.entries(assign).map(([k,s])=>`${k.replace(':',' CC ')} → ${names[s]}`).join('\n')}
   const s=assign[key];if(s)T[s]=mapTo[s](val/127);
   g=Math.min(1.5,g+Math.abs(val-(lastv[key]??val))/127*2+.15);lastv[key]=val;
 }
-function midi(e){const [s,num,val]=e.data;if((s&240)!==176)return;cc(((s&15)+1)+':'+num,'',val)}
-async function connect(){
-  if(!navigator.requestMIDIAccess){$('st').textContent='No Web MIDI here. Open this page in MIDIWeb Browser.';return}
-  try{const m=await navigator.requestMIDIAccess();
-    const bind=()=>{const a=[];m.inputs.forEach(i=>{i.onmidimessage=midi;a.push(i.name)});
-      $('st').textContent=a.length?'Listening to: '+a.join(', '):'No MIDI device found. Check the cable.'};
-    m.onstatechange=bind;bind();
-  }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
-}
-$('con').onclick=connect;
-$('test').onclick=()=>cc('t:'+(Math.random()*6|0),'',Math.random()*127|0);
-$('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
-document.addEventListener('click',()=>{$('p').hidden=false});
-
-const a=pos.array,v3=[[0,0,0],[0,0,0],[0,0,0]];
+const pa=pos.array,v3=[[0,0,0],[0,0,0],[0,0,0]];
 function frame(t){
   requestAnimationFrame(frame);
   for(const k in P)P[k]+=(T[k]-P[k])*.25;
   g*=.92;
   const sp=P.spike*(1+g*.8),cs=Math.cos,sn=Math.sin;
-  for(let f=0;f<n/3;f++){
+  for(let f=0;f<vc/3;f++){
     for(let k=0;k<3;k++){
       const i=f*3+k;let x=base[i*3],y=base[i*3+1],z=base[i*3+2];
       const r=Math.max(.15,1+(rad[i]-.5)*2*sp);x*=r;y*=r*P.sy;z*=r;
@@ -78,9 +150,9 @@ function frame(t){
     const ux=v3[1][0]-v3[0][0],uy=v3[1][1]-v3[0][1],uz=v3[1][2]-v3[0][2],wx=v3[2][0]-v3[0][0],wy=v3[2][1]-v3[0][1],wz=v3[2][2]-v3[0][2];
     let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     const o=P.ex*fo[f]+g*(fo[f]-.5)*.9;
-    for(let k=0;k<3;k++){const i=(f*3+k)*3;a[i]=v3[k][0]+nx*o;a[i+1]=v3[k][1]+ny*o;a[i+2]=v3[k][2]+nz*o}
+    for(let k=0;k<3;k++){const i=(f*3+k)*3;pa[i]=v3[k][0]+nx*o;pa[i+1]=v3[k][1]+ny*o;pa[i+2]=v3[k][2]+nz*o}
   }
-  pos.needsUpdate=true;geo.computeVertexNormals();
+  pos.needsUpdate=true;ogeo.computeVertexNormals();
   grp.rotation.y=t*.0002+P.rot*6.283;
   grp.rotation.x=sn(t*.00017)*.4+(g>.2?(Math.random()-.5)*g*.4:0);
   wire.visible=g>.25?Math.random()<.5:true;
@@ -89,4 +161,31 @@ function frame(t){
   R.render(scene,cam);
 }
 requestAnimationFrame(frame);
+
+function hit(num,val,ch){
+  $('log').textContent=`ch ${ch} CC ${num} value ${val}`;
+  pushNode(num,val);cc(ch+':'+num,val);
+}
+function midi(e){
+  if(still())return;
+  const [s,num,val]=e.data;if((s&240)!==176)return;
+  hit(num,val,(s&15)+1);
+}
+async function connect(){
+  if(!navigator.requestMIDIAccess){$('st').textContent='No Web MIDI here. Open this page in MIDIWeb Browser.';return}
+  try{
+    const m=await navigator.requestMIDIAccess();
+    const bind=()=>{const n=[];m.inputs.forEach(i=>{i.onmidimessage=midi;n.push(i.name)});
+      $('st').textContent=n.length?'Listening to: '+n.join(', '):'No MIDI device found. Check the cable.'};
+    m.onstatechange=bind;bind();
+  }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
+}
+$('con').onclick=connect;
+$('test').onclick=()=>hit(Math.random()*6|0,Math.random()*127|0,0);
+$('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
+document.addEventListener('click',()=>{$('p').hidden=false});
+const rnd=()=>{if(still())return;sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
+let rt=setInterval(rnd,600000);
+$('rnd').onclick=e=>{e.stopPropagation();rnd();clearInterval(rt);rt=setInterval(rnd,600000)};
+addEventListener('resize',layout);layout();
 </script></body></html>
