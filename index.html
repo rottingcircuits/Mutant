@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CC formula sculpture</title>
+<title>CC formula mutant</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px Courier,monospace;color:#d8c9b0}
 #gl{position:fixed;background:#000}
@@ -123,10 +123,10 @@ const MC={shell:[.1882,.1373,.2824],shell_hi:[.298,.2196,.3765],side:[.3569,.164
 async function loadModel(){
   try{
     $('st').textContent='Loading model…';
-    const txt=await(await fetch('organic_sculpture.obj')).text();
-    const V=[],NN=[],tri=[];let cur=MC.shell;
+    const txt=await(await fetch('mutant_head.obj')).text();
+    const V=[],VC=[],NN=[],tri=[];let cur=MC.shell;
     for(const line of txt.split('\n')){
-      if(line.startsWith('v ')){const p=line.trim().split(/\s+/);V.push(+p[1],+p[2],+p[3])}
+      if(line.startsWith('v ')){const p=line.trim().split(/\s+/);V.push(+p[1],+p[2],+p[3]);if(p.length>=7)VC.push(+p[4],+p[5],+p[6]);else VC.push(-1,0,0)}
       else if(line.startsWith('vn ')){const p=line.trim().split(/\s+/);NN.push(+p[1],+p[2],+p[3])}
       else if(line.startsWith('usemtl ')){cur=MC[line.slice(7).trim()]||MC.shell}
       else if(line.startsWith('f ')){const t=line.trim().split(/\s+/).slice(1).map(q=>q.split('/'));
@@ -143,7 +143,7 @@ async function loadModel(){
       let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
       const fr=hs(f,1.3,7.7);
       [a,b,c].forEach((q,k)=>{const o=(f*3+k)*3,p=pp[k];
-        P3.set(p,o);C3.set(col,o);FN.set([nx,ny,nz],o);
+        const vi=vs[k];P3.set(p,o);C3.set(VC[vi*3]>=0?[VC[vi*3],VC[vi*3+1],VC[vi*3+2]]:col,o);FN.set([nx,ny,nz],o);
         if(q[2]){const ni=ix(q[2]);N3.set([NN[ni*3],NN[ni*3+1],NN[ni*3+2]],o)}else N3.set([nx,ny,nz],o);
         RN[f*3+k]=hs(Math.floor(p[0]*4),Math.floor(p[1]*4),Math.floor(p[2]*4));FR[f*3+k]=fr});
     });
@@ -162,7 +162,7 @@ async function loadModel(){
       sh.fragmentShader='uniform float uInv;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);')};
     const mesh=new THREE.Mesh(G,mat);mesh.frustumCulled=false;grp.add(mesh);
     $('st').textContent='Model loaded. Press Connect.';
-  }catch(e){$('st').textContent='Could not load organic_sculpture.obj. Upload it next to this page.'}
+  }catch(e){$('st').textContent='Could not load mutant_head.obj. Upload it next to this page.'}
 }
 loadModel();
 const P={spike:0,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
