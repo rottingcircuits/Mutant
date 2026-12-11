@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;background:#3a1420;border:1px solid #a4475a;pa
 <div id="st">Press Connect, then move the Wave Bard.</div>
 <div id="log">No CC received yet.</div>
 <div id="map">CCs get assigned to the object in the order they first arrive.</div>
-<button id="con">Connect</button><button id="test">Test hit</button><button id="rnd">Randomise symbols</button><button id="hide">Hide controls</button>
+<button id="con">Connect</button><button id="test">Test hit</button><button id="rnd">Randomise symbols</button><button id="start">Start 60-min clock</button><button class="j" data-t="590">Jump 9:50</button><button class="j" data-t="2690">Jump 44:50</button><button class="j" data-t="3000">Jump 50:00</button><button id="hide">Hide controls</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -29,8 +29,12 @@ scene.add(new THREE.AmbientLight(0x808080));
 const dl2=new THREE.DirectionalLight(0xa4475a,.8);dl2.position.set(-4,-1,3);scene.add(dl2);
 const dl=new THREE.DirectionalLight(0xffffff,1.3);dl.position.set(3,4,5);scene.add(dl);
 const font='111101101101111 010110010010111 111001111100111 111001111001111 101101111001001 111100111001111 111100111101111 111001001001001 111101111101111 111101111001111'.split(' ');
-const T0=performance.now(),CYCLE=900000,STILL_FROM=750000,STILL_TO=870000;
-function still(){const t=(performance.now()-T0)%CYCLE;return t>=STILL_FROM&&t<STILL_TO}
+let startT=null;
+const QUIET=[[0,600],[1800,2100]],BUILD=[2700,3000];
+function elapsed(){return startT===null?-1:(performance.now()-startT)/1000}
+function quietSeg(){const e=elapsed();return e<0?null:QUIET.find(([a,b])=>e>=a&&e<b)||null}
+function still(){return quietSeg()!==null}
+function melt(){const e=elapsed();return e<BUILD[0]?0:e<BUILD[1]?Math.pow((e-BUILD[0])/(BUILD[1]-BUILD[0]),1.6):1}
 const N=42,nodes=[],links=[],bl=[];let lastShuffle=0,angle=0,pulse=0;
 function geo(){const W=innerWidth,H=innerHeight,m=16,gap=10,leadW=W*.14,nodesW=W*.31,sepW=Math.max(40,Math.min(H*.18,W*.07)),vs=Math.min(H*.7,W*.31);
   const x0=m+leadW,x1=x0+nodesW,sx=x1+gap,vx=sx+sepW+gap,trailX=vx+vs+gap;
@@ -114,10 +118,25 @@ function draw(){
     x.font=fsz(n)+'px '+SERIF;
     x.fillText('['+t+']',n.x+(bad?(Math.random()-.5)*fsz(n)*.6:0),n.y);
   });
+  const e=elapsed();
+  if(e>=0){const mm=Math.floor(e/60),ss=Math.floor(e%60);
+    x.font=H*.024+'px '+SERIF;x.textAlign='right';x.textBaseline='bottom';x.fillStyle='rgba(255,255,255,.4)';
+    x.fillText(String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0'),W-16,H-12)}
 }
 setInterval(draw,40);
-const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0}};
+const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0},uOil:{value:0},uFreq:{value:4},uPhase:{value:0}};
+let MAT=null,latest=0,phase=0,ph0=0,lv=0;
 const grp=new THREE.Group();scene.add(grp);
+let envTex=null;
+try{
+  const pm=new THREE.PMREMGenerator(R),ec=document.createElement('canvas');ec.width=512;ec.height=256;const ex=ec.getContext('2d');
+  const gr=ex.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#201030');gr.addColorStop(.5,'#605068');gr.addColorStop(1,'#080408');
+  ex.fillStyle=gr;ex.fillRect(0,0,512,256);ex.fillStyle='#fff';ex.globalAlpha=.9;
+  [[60,30],[190,40],[330,24],[450,36]].forEach(([x,w])=>ex.fillRect(x,20,w,170));
+  ex.globalAlpha=.6;['#ff2a9a','#2affd0','#ffd02a'].forEach((c,i)=>{ex.fillStyle=c;ex.fillRect(100+i*150,90,50,60)});
+  const et=new THREE.CanvasTexture(ec);et.mapping=THREE.EquirectangularReflectionMapping;
+  envTex=pm.fromEquirectangular(et).texture;
+}catch(e){}
 const hs=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};
 const MC={shell:[.1882,.1373,.2824],shell_hi:[.298,.2196,.3765],side:[.3569,.1647,.2392],rim:[.4275,.2392,.2863],inner:[.6471,.2667,.149],glow:[1,.5451,.1373],gold:[1,.7451,.2941],underside:[.1647,.1216,.2235],smoke:[.7216,.5686,.5294]};
 async function loadModel(){
@@ -151,7 +170,7 @@ async function loadModel(){
     G.setAttribute('position',new THREE.BufferAttribute(P3,3));G.setAttribute('normal',new THREE.BufferAttribute(N3,3));
     G.setAttribute('color',new THREE.BufferAttribute(C3,3));G.setAttribute('rnd',new THREE.BufferAttribute(RN,1));
     G.setAttribute('frnd',new THREE.BufferAttribute(FR,1));G.setAttribute('fnrm',new THREE.BufferAttribute(FN,3));
-    const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.2});
+    const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2,envMap:envTex,envMapIntensity:0});MAT=mat;
     mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
       sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG,uRum,uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
  transformed*=max(.15,1.+(rnd-.5)*2.*uSp);transformed.y*=uSy;
@@ -160,7 +179,12 @@ async function loadModel(){
  transformed.x+=uSh*transformed.y;
  transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9);
  transformed+=normal*uRum*(sin(uT*21.+frnd*61.)*.6+sin(uT*37.+rnd*97.)*.4);`);
-      sh.fragmentShader='uniform float uInv;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);')};
+      sh.fragmentShader='uniform float uInv,uOil,uFreq,uPhase;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float fr=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+ float ff=fr*uFreq+uPhase+vViewPosition.y*.8+sin(vViewPosition.x*3.+uPhase*2.)*.4;
+ vec3 rb=.5+.5*cos(6.2832*(ff+vec3(0.,.33,.67)));
+ diffuseColor.rgb=mix(diffuseColor.rgb,rb,uOil*.85);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);`)};
     const mesh=new THREE.Mesh(G,mat);mesh.frustumCulled=false;grp.add(mesh);
     $('st').textContent='Model loaded. Press Connect.';
   }catch(e){$('st').textContent='Could not load mutant_head.obj. Upload it next to this page.'}
@@ -175,11 +199,12 @@ function cc(key,val){
   if(!(key in assign)&&Object.keys(assign).length<slots.length){assign[key]=slots[Object.keys(assign).length];
     $('map').textContent=Object.entries(assign).map(([k,s])=>`${k.replace(':',' CC ')} → ${names[s]}`).join('\n')}
   const s=assign[key];if(s)RAW[s]=mapTo[s](val/127);
-  g=Math.min(1.5,g+(Math.abs(val-(lastv[key]??val))/127*2+.15)*kk);lastv[key]=val;
+  const dv=Math.abs(val-(lastv[key]??val))/127;g=Math.min(1.5,g+(dv*2+.15)*kk);lastv[key]=val;latest=val/127;phase+=dv*4+.05;
 }
+let ry=0,hf=0;
 function frame(t){
   requestAnimationFrame(frame);
-  const st=still(),ph=(performance.now()-T0)%CYCLE,pr=st?Math.min(1,(ph-STILL_FROM)/(STILL_TO-STILL_FROM)):0;
+  const qs=quietSeg(),st=qs!==null,pr=st?Math.min(1,(elapsed()-qs[0])/(qs[1]-qs[0])):0,ml=melt();
   if(wasStill&&!st){g=1.5;kk=1}
   wasStill=st;kk+=((st?.05:1)-kk)*(st?.03:.5);
   for(const k in P){T[k]=NEU[k]+(RAW[k]-NEU[k])*kk;P[k]+=(T[k]-P[k])*.25}
@@ -187,8 +212,14 @@ function frame(t){
   g*=.92;
   U.uSp.value=P.spike*(1+g*.8);U.uSy.value=P.sy;U.uTw.value=P.tw;U.uSh.value=P.sh;U.uEx.value=P.ex;U.uG.value=g;
   U.uInv.value=g>.4&&Math.random()<.25?1:0;
-  grp.rotation.y=t*.0002+P.rot*6.283;
-  grp.rotation.x=Math.sin(t*.00017)*.3+(g>.2?(Math.random()-.5)*g*.4:0);
+  const dt=Math.min(100,t-(frame.lt||t));frame.lt=t;
+  hf+=((st?1:0)-hf)*.03;
+  if(st)ry+=(Math.round(ry/6.2832)*6.2832-ry)*.03;else ry+=dt*.0002;
+  grp.rotation.y=ry+P.rot*6.283*(1-hf);
+  grp.rotation.x=Math.sin(t*.00017)*.3*(1-hf)+(g>.2?(Math.random()-.5)*g*.4:0);
+  lv+=(latest-lv)*.2;ph0+=dt*.0004*ml;
+  U.uOil.value=ml;U.uFreq.value=2+8*lv;U.uPhase.value=phase+ph0;
+  if(MAT){MAT.roughness=.55-ml*(.2+.28*lv);MAT.metalness=.2+ml*(.3+.5*(1-lv));MAT.envMapIntensity=ml*1.6}
   cam.position.x=(Math.random()-.5)*g*.3;
   R.render(scene,cam);
 }
@@ -213,6 +244,12 @@ async function connect(){
   }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
 }
 $('con').onclick=connect;
+document.querySelectorAll('.j').forEach(b=>b.onclick=e=>{e.stopPropagation();
+  startT=performance.now()-(+b.dataset.t)*1000;$('start').textContent='Restart clock';$('p').hidden=true});
+let arm=0;
+$('start').onclick=e=>{e.stopPropagation();
+  if(startT!==null&&performance.now()>arm){arm=performance.now()+3000;$('start').textContent='Tap again to restart';setTimeout(()=>{$('start').textContent='Restart clock'},3000);return}
+  startT=performance.now();$('start').textContent='Restart clock';$('p').hidden=true};
 $('test').onclick=()=>{const n=Math.random()*6|0,v=Math.random()*127|0;still()?cc('0:'+n,v):hit(n,v,0)};
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
 document.addEventListener('click',()=>{$('p').hidden=false});
