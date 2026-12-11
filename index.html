@@ -97,7 +97,7 @@ function draw(){
   x.fillText(sym.trail[0],G.trailX,G.vy+G.vs*.2,G.trailW);x.fillText(sym.trail[1],G.trailX,G.vy+G.vs*.8,G.trailW);
   links.forEach(([i,j])=>{const a=nodes[i],b=nodes[j];if(!a||!b)return;
     const A=box(a),B=box(b);x.beginPath();x.moveTo(a.x,a.y+A.h/2);x.lineTo(b.x,b.y-B.h/2);x.stroke()});
-  bl.forEach(({i,f})=>{const a=nodes[i];if(!a)return;const ty=mid+f*H;
+  bl.forEach(({i,f})=>{const a=nodes[i];if(!a)return;const ty=mid;
     x.beginPath();x.moveTo(a.x+box(a).w/2,a.y);x.lineTo(contact(G,ty),ty);x.stroke()});
   drawGlyph(x,G,G.sx,tp);
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
