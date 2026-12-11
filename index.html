@@ -116,7 +116,7 @@ function draw(){
   });
 }
 setInterval(draw,40);
-const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0}};
+const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0}};
 const grp=new THREE.Group();scene.add(grp);
 const hs=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-Math.floor(s)};
 const MC={shell:[.1882,.1373,.2824],shell_hi:[.298,.2196,.3765],side:[.3569,.1647,.2392],rim:[.4275,.2392,.2863],inner:[.6471,.2667,.149],glow:[1,.5451,.1373],gold:[1,.7451,.2941],underside:[.1647,.1216,.2235],smoke:[.7216,.5686,.5294]};
@@ -153,12 +153,13 @@ async function loadModel(){
     G.setAttribute('frnd',new THREE.BufferAttribute(FR,1));G.setAttribute('fnrm',new THREE.BufferAttribute(FN,3));
     const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.2});
     mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-      sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
+      sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG,uRum,uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
  transformed*=max(.15,1.+(rnd-.5)*2.*uSp);transformed.y*=uSy;
  float an=uTw*transformed.y;float cs=cos(an),sn=sin(an);
  transformed.xz=vec2(transformed.x*cs-transformed.z*sn,transformed.x*sn+transformed.z*cs);
  transformed.x+=uSh*transformed.y;
- transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9);`);
+ transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9);
+ transformed+=normal*uRum*(sin(uT*21.+frnd*61.)*.6+sin(uT*37.+rnd*97.)*.4);`);
       sh.fragmentShader='uniform float uInv;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);')};
     const mesh=new THREE.Mesh(G,mat);mesh.frustumCulled=false;grp.add(mesh);
     $('st').textContent='Model loaded. Press Connect.';
@@ -168,16 +169,21 @@ loadModel();
 const P={spike:0,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
 const slots=['spike','sy','tw','rot','ex','sh'],names={spike:'fracture',sy:'stretch',tw:'twist',rot:'rotation',ex:'shatter',sh:'shear'};
 const mapTo={spike:v=>v*1.2,sy:v=>.3+v*2.2,tw:v=>(v-.5)*3,rot:v=>v,ex:v=>v*1.2,sh:v=>(v-.5)*2.4};
+const RAW={...P},NEU={spike:0,sy:1,tw:0,rot:0,ex:0,sh:0};let kk=1,wasStill=false;
 const assign={},lastv={};
 function cc(key,val){
   if(!(key in assign)&&Object.keys(assign).length<slots.length){assign[key]=slots[Object.keys(assign).length];
     $('map').textContent=Object.entries(assign).map(([k,s])=>`${k.replace(':',' CC ')} → ${names[s]}`).join('\n')}
-  const s=assign[key];if(s)T[s]=mapTo[s](val/127);
-  g=Math.min(1.5,g+Math.abs(val-(lastv[key]??val))/127*2+.15);lastv[key]=val;
+  const s=assign[key];if(s)RAW[s]=mapTo[s](val/127);
+  g=Math.min(1.5,g+(Math.abs(val-(lastv[key]??val))/127*2+.15)*kk);lastv[key]=val;
 }
 function frame(t){
   requestAnimationFrame(frame);
-  for(const k in P)P[k]+=(T[k]-P[k])*.25;
+  const st=still(),ph=(performance.now()-T0)%CYCLE,pr=st?Math.min(1,(ph-STILL_FROM)/(STILL_TO-STILL_FROM)):0;
+  if(wasStill&&!st){g=1.5;kk=1}
+  wasStill=st;kk+=((st?.05:1)-kk)*(st?.03:.5);
+  for(const k in P){T[k]=NEU[k]+(RAW[k]-NEU[k])*kk;P[k]+=(T[k]-P[k])*.25}
+  U.uRum.value=st?.004+.035*pr*pr:0;U.uT.value=t*.001;
   g*=.92;
   U.uSp.value=P.spike*(1+g*.8);U.uSy.value=P.sy;U.uTw.value=P.tw;U.uSh.value=P.sh;U.uEx.value=P.ex;U.uG.value=g;
   U.uInv.value=g>.4&&Math.random()<.25?1:0;
@@ -193,8 +199,8 @@ function hit(num,val,ch){
   pushNode(num,val);cc(ch+':'+num,val);
 }
 function midi(e){
-  if(still())return;
   const [s,num,val]=e.data;if((s&240)!==176)return;
+  if(still()){cc(((s&15)+1)+':'+num,val);return}
   hit(num,val,(s&15)+1);
 }
 async function connect(){
@@ -207,7 +213,7 @@ async function connect(){
   }catch(e){$('st').textContent='MIDI access was refused. Allow it and press Connect again.'}
 }
 $('con').onclick=connect;
-$('test').onclick=()=>hit(Math.random()*6|0,Math.random()*127|0,0);
+$('test').onclick=()=>{const n=Math.random()*6|0,v=Math.random()*127|0;still()?cc('0:'+n,v):hit(n,v,0)};
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
 document.addEventListener('click',()=>{$('p').hidden=false});
 const rnd=()=>{if(still())return;sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick(TRAILS)}};
