@@ -124,7 +124,7 @@ function draw(){
     x.fillText(String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0'),W-16,H-12)}
 }
 setInterval(draw,40);
-const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0},uOil:{value:0},uFreq:{value:4},uPhase:{value:0}};
+const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0},uOil:{value:0},uBlk:{value:0},uFreq:{value:4},uPhase:{value:0}};
 let MAT=null,latest=0,phase=0,ph0=0,lv=0;
 const grp=new THREE.Group();scene.add(grp);
 let envTex=null;
@@ -172,12 +172,15 @@ async function loadModel(){
     G.setAttribute('frnd',new THREE.BufferAttribute(FR,1));G.setAttribute('fnrm',new THREE.BufferAttribute(FN,3));
     const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2,envMap:envTex,envMapIntensity:0});MAT=mat;
     mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-      sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG,uRum,uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
+      sh.vertexShader='attribute float rnd;attribute float frnd;attribute vec3 fnrm;uniform float uSp,uSy,uTw,uSh,uEx,uG,uRum,uT,uBlk,uPhase;\nfloat h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
  transformed*=max(.15,1.+(rnd-.5)*2.*uSp);transformed.y*=uSy;
  float an=uTw*transformed.y;float cs=cos(an),sn=sin(an);
  transformed.xz=vec2(transformed.x*cs-transformed.z*sn,transformed.x*sn+transformed.z*cs);
  transformed.x+=uSh*transformed.y;
- transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9);
+ transformed+=fnrm*(uEx*frnd+uG*(frnd-.5)*.9)*(1.-.6*uBlk);
+ if(uBlk>0.){vec3 cl=floor(position*2.4);float sd=floor(uPhase*1.5);
+  vec3 rr=vec3(h3(cl+sd),h3(cl+sd+7.3),h3(cl+sd+13.1))-.5;rr=floor(rr*12.+.5)/6.;
+  transformed+=rr*uBlk*(.12+.55*uEx+.35*min(uG,1.));}
  transformed+=normal*uRum*(sin(uT*21.+frnd*61.)*.6+sin(uT*37.+rnd*97.)*.4);`);
       sh.fragmentShader='uniform float uInv,uOil,uFreq,uPhase;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float fr=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
@@ -218,7 +221,7 @@ function frame(t){
   grp.rotation.y=ry+P.rot*6.283*(1-hf);
   grp.rotation.x=Math.sin(t*.00017)*.3*(1-hf)+(g>.2?(Math.random()-.5)*g*.4:0);
   lv+=(latest-lv)*.2;ph0+=dt*.0004*ml;
-  U.uOil.value=ml;U.uFreq.value=2+8*lv;U.uPhase.value=phase+ph0;
+  U.uOil.value=ml;U.uBlk.value=ml;U.uFreq.value=2+8*lv;U.uPhase.value=phase+ph0;
   if(MAT){MAT.roughness=.55-ml*(.2+.28*lv);MAT.metalness=.2+ml*(.3+.5*(1-lv));MAT.envMapIntensity=ml*1.6}
   cam.position.x=(Math.random()-.5)*g*.3;
   R.render(scene,cam);
