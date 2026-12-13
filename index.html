@@ -15,8 +15,10 @@ button{font:inherit;color:inherit;background:#3a1420;border:1px solid #a4475a;pa
 <div id="p">
 <div id="st">Press Connect, then move the Wave Bard.</div>
 <div id="log">No CC received yet.</div>
+<div id="rx">MIDI in: nothing yet</div>
+<div id="md"></div>
 <div id="map">CCs get assigned to the object in the order they first arrive.</div>
-<button id="con">Connect</button><button id="test">Test hit</button><button id="rnd">Randomise symbols</button><button id="start">Start 60-min clock</button><button class="j" data-t="590">Jump 9:50</button><button class="j" data-t="2690">Jump 44:50</button><button class="j" data-t="3000">Jump 50:00</button><button id="hide">Hide controls</button>
+<button id="con">Connect</button><button id="test">Test hit</button><button id="rnd">Randomise symbols</button><button id="start">Start 60-min clock</button><button class="j" data-t="590">Jump 9:50</button><button class="j" data-t="720">Jump 12:00</button><button class="j" data-t="2690">Jump 44:50</button><button class="j" data-t="3000">Jump 50:00</button><button id="hide">Hide controls</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -120,14 +122,14 @@ function draw(){
     x.font=fsz(n)+'px '+SERIF;
     x.fillText('['+t+']',n.x+(bad?(Math.random()-.5)*fsz(n)*.6:0),n.y);
   });
-  const bh=H*.045,fs=Math.max(11,H*.02),d=new Date(),e=elapsed();
+  const bh=H*.045,fs=Math.max(9,H*.015),d=new Date(),e=elapsed();
   const tm=e<0?'--:--':String(Math.floor(e/60)).padStart(2,'0')+':'+String(Math.floor(e%60)).padStart(2,'0');
-  x.font=fs+'px '+SERIF;x.textBaseline='middle';x.fillStyle='rgba(255,255,255,.55)';
+  x.font=fs+'px '+SERIF;x.textBaseline='middle';x.fillStyle='rgba(255,255,255,.95)';
   x.textAlign='left';x.fillText('RottingCircuits',G.m,bh/2);
   x.textAlign='center';x.fillText(tm+'   ·   UK '+fmtUK.format(d)+'   ·   PT '+fmtPT.format(d),W/2,bh/2);
   x.textAlign='right';x.fillText('Live now',W-G.m-fs*1.1,bh/2);
   x.globalAlpha=.35+.5*(Math.sin(now/700)*.5+.5);x.fillStyle='#fff';x.fillRect(W-G.m-fs*.7,bh/2-fs*.25,fs*.5,fs*.5);x.globalAlpha=1;
-  x.fillStyle='rgba(255,255,255,.18)';x.fillRect(G.m,bh,W-2*G.m,1);
+  x.fillStyle='rgba(255,255,255,.3)';x.fillRect(G.m,bh,W-2*G.m,1);
 }
 setInterval(draw,40);
 const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0},uOil:{value:0},uBlk:{value:0},uFreq:{value:4},uPhase:{value:0}};
@@ -147,7 +149,7 @@ const hs=(a,b,c)=>{const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;return s-
 const MC={shell:[.1882,.1373,.2824],shell_hi:[.298,.2196,.3765],side:[.3569,.1647,.2392],rim:[.4275,.2392,.2863],inner:[.6471,.2667,.149],glow:[1,.5451,.1373],gold:[1,.7451,.2941],underside:[.1647,.1216,.2235],smoke:[.7216,.5686,.5294]};
 async function loadModel(){
   try{
-    $('st').textContent='Loading model…';
+    $('md').textContent='Loading model…';
     const txt=await(await fetch('mutant_head.obj')).text();
     const V=[],VC=[],NN=[],tri=[];let cur=MC.shell;
     for(const line of txt.split('\n')){
@@ -195,8 +197,8 @@ async function loadModel(){
  diffuseColor.rgb=mix(diffuseColor.rgb,rb,uOil*.85);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.)-diffuseColor.rgb,uInv);`)};
     const mesh=new THREE.Mesh(G,mat);mesh.frustumCulled=false;grp.add(mesh);
-    $('st').textContent='Model loaded. Press Connect.';
-  }catch(e){$('st').textContent='Could not load mutant_head.obj. Upload it next to this page.'}
+    $('md').textContent='Model loaded.';
+  }catch(e){$('md').textContent='Could not load mutant_head.obj. Upload it next to this page.'}
 }
 loadModel();
 const P={spike:0,sy:1,tw:0,rot:0,ex:0,sh:0},T={...P};let g=0;
@@ -238,10 +240,18 @@ function hit(num,val,ch){
   $('log').textContent=`ch ${ch} CC ${num} value ${val}`;
   pushNode(num,val);cc(ch+':'+num,val);
 }
+let nmsg=0,rr=0;
+function quietNode(num,val){nodes.forEach(n=>{if(n.cc===num)n.v=val});const n=nodes[rr++%nodes.length];n.cc=num;n.v=val}
 function midi(e){
-  const [s,num,val]=e.data;if((s&240)!==176)return;
-  if(still()){cc(((s&15)+1)+':'+num,val);return}
-  hit(num,val,(s&15)+1);
+  const [s,d1,d2]=e.data;
+  if(s>=0xF0)return;
+  const t=s&240,ch=(s&15)+1;let num,val,label;
+  if(t===176){num=d1;val=d2;label='CC '+d1+' = '+d2}
+  else if(t===144&&d2>0){num='n';val=d1;label='Note '+d1}
+  else return;
+  nmsg++;$('rx').textContent='MIDI in: '+nmsg+' messages, last: ch '+ch+' '+label;
+  if(still()){cc(ch+':'+num,val);quietNode(num,val);return}
+  hit(num,val,ch);
 }
 async function connect(){
   if(!navigator.requestMIDIAccess){$('st').textContent='No Web MIDI here. Open this page in MIDIWeb Browser.';return}
@@ -258,7 +268,7 @@ document.querySelectorAll('.j').forEach(b=>b.onclick=e=>{e.stopPropagation();
 let arm=0;
 $('start').onclick=e=>{e.stopPropagation();
   if(startT!==null&&performance.now()>arm){arm=performance.now()+3000;$('start').textContent='Tap again to restart';setTimeout(()=>{$('start').textContent='Restart clock'},3000);return}
-  startT=performance.now();$('start').textContent='Restart clock';$('p').hidden=true};
+  startT=performance.now();$('start').textContent='Restart clock';$('p').hidden=true;connect()};
 $('test').onclick=()=>{const n=Math.random()*6|0,v=Math.random()*127|0;still()?cc('0:'+n,v):hit(n,v,0)};
 $('hide').onclick=e=>{e.stopPropagation();$('p').hidden=true};
 document.addEventListener('click',()=>{$('p').hidden=false});
@@ -266,4 +276,5 @@ const rnd=()=>{if(still())return;sym={lead:pick(LEADS),sep:pick(SEPS),trail:pick
 let rt=setInterval(rnd,600000);
 $('rnd').onclick=e=>{e.stopPropagation();rnd();clearInterval(rt);rt=setInterval(rnd,600000)};
 addEventListener('resize',layout);layout();
+connect();
 </script></body></html>
