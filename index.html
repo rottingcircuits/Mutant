@@ -92,11 +92,13 @@ function contact(G,y){
   }
   return G.sx+G.sepW/2;
 }
+const fmtUK=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}),
+fmtPT=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Los_Angeles',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function draw(){
   const c=$('o'),G=geo(),W=G.W,H=G.H;if(c.width!==W)c.width=W;if(c.height!==H)c.height=H;
   const x=c.getContext('2d'),now=performance.now(),st=still();x.clearRect(0,0,W,H);
   nodes.forEach(n=>{if(!st){n.x+=(n.tx-n.x)*.4;n.y+=(n.ty-n.y)*.4}
-    const hb=box(n);n.x=Math.max(G.x0+hb.w/2,Math.min(Math.max(G.x0+hb.w/2,G.x1-hb.w/2),n.x));n.y=Math.max(hb.h/2+4,Math.min(H-hb.h/2-4,n.y))});
+    const hb=box(n);n.x=Math.max(G.x0+hb.w/2,Math.min(Math.max(G.x0+hb.w/2,G.x1-hb.w/2),n.x));n.y=Math.max(H*.045+hb.h/2+6,Math.min(H-hb.h/2-4,n.y))});
   const mid=H/2,tp=!st&&pulse&&now-pulse<150;
   x.fillStyle='#fff';x.strokeStyle='#fff';x.lineCap='square';x.lineWidth=2;
   x.textBaseline='middle';x.textAlign='left';
@@ -118,10 +120,14 @@ function draw(){
     x.font=fsz(n)+'px '+SERIF;
     x.fillText('['+t+']',n.x+(bad?(Math.random()-.5)*fsz(n)*.6:0),n.y);
   });
-  const e=elapsed();
-  if(e>=0){const mm=Math.floor(e/60),ss=Math.floor(e%60);
-    x.font=H*.024+'px '+SERIF;x.textAlign='right';x.textBaseline='bottom';x.fillStyle='rgba(255,255,255,.4)';
-    x.fillText(String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0'),W-16,H-12)}
+  const bh=H*.045,fs=Math.max(11,H*.02),d=new Date(),e=elapsed();
+  const tm=e<0?'--:--':String(Math.floor(e/60)).padStart(2,'0')+':'+String(Math.floor(e%60)).padStart(2,'0');
+  x.font=fs+'px '+SERIF;x.textBaseline='middle';x.fillStyle='rgba(255,255,255,.55)';
+  x.textAlign='left';x.fillText('RottingCircuits',G.m,bh/2);
+  x.textAlign='center';x.fillText(tm+'   ·   UK '+fmtUK.format(d)+'   ·   PT '+fmtPT.format(d),W/2,bh/2);
+  x.textAlign='right';x.fillText('Live now',W-G.m-fs*1.1,bh/2);
+  x.globalAlpha=.35+.5*(Math.sin(now/700)*.5+.5);x.fillStyle='#fff';x.fillRect(W-G.m-fs*.7,bh/2-fs*.25,fs*.5,fs*.5);x.globalAlpha=1;
+  x.fillStyle='rgba(255,255,255,.18)';x.fillRect(G.m,bh,W-2*G.m,1);
 }
 setInterval(draw,40);
 const U={uSp:{value:0},uSy:{value:1},uTw:{value:0},uSh:{value:0},uEx:{value:0},uG:{value:0},uInv:{value:0},uRum:{value:0},uT:{value:0},uOil:{value:0},uBlk:{value:0},uFreq:{value:4},uPhase:{value:0}};
